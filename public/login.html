@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>GeoLoc — Login</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --navy-900: #0f172a; --gray-50: #f8fafc; --gray-100: #f1f5f9;
+            --gray-200: #e2e8f0; --gray-400: #94a3b8; --gray-500: #64748b;
+            --gray-600: #475569; --gray-700: #334155; --gray-800: #1e293b;
+            --white: #ffffff; --blue-500: #3b82f6; --blue-600: #2563eb;
+            --red-500: #ef4444; --shadow: 0 4px 20px rgba(0,0,0,0.08);
+            --radius: 12px; --radius-sm: 8px;
+        }
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: 'Inter', -apple-system, sans-serif;
+            background: var(--gray-50); min-height: 100vh;
+            display: flex; align-items: center; justify-content: center;
+            padding: 20px;
+        }
+        .login-card {
+            background: var(--white); border: 1px solid var(--gray-200);
+            border-radius: var(--radius); box-shadow: var(--shadow);
+            padding: 40px 32px; max-width: 400px; width: 100%;
+            text-align: center;
+        }
+        .login-card .logo { font-size: 40px; margin-bottom: 8px; }
+        .login-card h1 { font-size: 22px; font-weight: 700; color: var(--gray-800); margin-bottom: 4px; }
+        .login-card p { font-size: 13px; color: var(--gray-500); margin-bottom: 24px; }
+        .form-group { text-align: left; margin-bottom: 16px; }
+        .form-group label { font-size: 12px; font-weight: 600; color: var(--gray-600); display: block; margin-bottom: 6px; text-transform: uppercase; letter-spacing: 0.5px; }
+        .form-group input {
+            width: 100%; padding: 10px 14px; border: 1px solid var(--gray-200);
+            border-radius: var(--radius-sm); font-size: 14px; color: var(--gray-800);
+            background: var(--gray-50); transition: border 0.2s; outline: none;
+        }
+        .form-group input:focus { border-color: var(--blue-500); background: var(--white); }
+        .btn {
+            width: 100%; padding: 12px; border: none; border-radius: var(--radius-sm);
+            font-size: 14px; font-weight: 600; cursor: pointer; transition: all 0.2s;
+            background: var(--blue-500); color: #fff; margin-top: 8px;
+        }
+        .btn:hover { background: var(--blue-600); }
+        .btn:disabled { opacity: 0.6; cursor: not-allowed; }
+        .error-msg { color: var(--red-500); font-size: 13px; margin-top: 12px; display: none; }
+        .error-msg.show { display: block; }
+    </style>
+</head>
+<body>
+    <div class="login-card">
+        <div class="logo">📍</div>
+        <h1>GeoLoc Dashboard</h1>
+        <p>Masuk untuk mengakses panel kontrol</p>
+        <form id="loginForm" onsubmit="handleLogin(event)">
+            <div class="form-group">
+                <label>Username</label>
+                <input type="text" id="username" placeholder="Masukkan username" required autofocus>
+            </div>
+            <div class="form-group">
+                <label>Password</label>
+                <input type="password" id="password" placeholder="Masukkan password" required>
+            </div>
+            <button type="submit" class="btn" id="loginBtn">Masuk</button>
+        </form>
+        <div class="error-msg" id="errorMsg">Username atau password salah</div>
+    </div>
+
+    <script>
+        async function handleLogin(e) {
+            e.preventDefault();
+            const btn = document.getElementById('loginBtn');
+            const errorMsg = document.getElementById('errorMsg');
+            const username = document.getElementById('username').value;
+            const password = document.getElementById('password').value;
+
+            btn.disabled = true;
+            btn.textContent = 'Memeriksa...';
+            errorMsg.classList.remove('show');
+
+            try {
+                const res = await fetch('/api/login', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ username, password })
+                });
+
+                if (res.ok) {
+                    window.location.href = '/dashboard.html';
+                } else {
+                    errorMsg.classList.add('show');
+                }
+            } catch (err) {
+                errorMsg.textContent = 'Gagal terhubung ke server';
+                errorMsg.classList.add('show');
+            }
+
+            btn.disabled = false;
+            btn.textContent = 'Masuk';
+        }
+    </script>
+</body>
+</html>

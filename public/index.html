@@ -1,0 +1,326 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>GeoLoc — Operations Dashboard</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <style>
+        :root {
+            --navy-900: #0f172a; --navy-800: #1e293b; --navy-700: #334155;
+            --gray-50: #f8fafc; --gray-100: #f1f5f9; --gray-200: #e2e8f0;
+            --gray-300: #cbd5e1; --gray-400: #94a3b8; --gray-500: #64748b;
+            --gray-600: #475569; --gray-700: #334155; --gray-800: #1e293b;
+            --white: #ffffff; --blue-500: #3b82f6; --blue-600: #2563eb;
+            --blue-100: #dbeafe; --blue-50: #eff6ff;
+            --green-500: #10b981; --green-100: #d1fae5;
+            --amber-500: #f59e0b; --amber-100: #fef3c7;
+            --red-500: #ef4444; --red-100: #fee2e2;
+            --shadow-sm: 0 1px 2px rgba(0,0,0,0.05);
+            --shadow: 0 1px 3px rgba(0,0,0,0.06), 0 1px 2px rgba(0,0,0,0.04);
+            --radius: 12px; --radius-sm: 8px; --transition: 0.15s ease;
+        }
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: 'Inter', -apple-system, sans-serif;
+            background: var(--gray-100); color: var(--gray-800);
+            display: flex; height: 100vh; overflow: hidden;
+        }
+        .sidebar { width: 232px; min-width: 232px; background: var(--navy-900); display: flex; flex-direction: column; padding: 20px 14px; z-index: 30; }
+        .sidebar-logo { display: flex; align-items: center; gap: 10px; padding: 4px 6px 20px; margin-bottom: 8px; border-bottom: 1px solid rgba(255,255,255,0.08); }
+        .sidebar-logo .logo-mark { width: 34px; height: 34px; background: var(--blue-500); border-radius: 8px; display: flex; align-items: center; justify-content: center; font-size: 15px; }
+        .sidebar-logo .logo-text { font-size: 17px; font-weight: 700; color: var(--white); }
+        .sidebar-nav { display: flex; flex-direction: column; gap: 1px; flex: 1; }
+        .sidebar-nav a { display: flex; align-items: center; gap: 10px; padding: 9px 10px; border-radius: 6px; color: var(--gray-400); text-decoration: none; font-size: 13.5px; font-weight: 500; transition: var(--transition); cursor: pointer; }
+        .sidebar-nav a:hover { background: rgba(255,255,255,0.05); color: var(--gray-200); }
+        .sidebar-nav a.active { background: rgba(59,130,246,0.15); color: var(--blue-500); font-weight: 600; }
+        .sidebar-footer { padding-top: 12px; border-top: 1px solid rgba(255,255,255,0.08); }
+        .sidebar-status { display: flex; align-items: center; gap: 7px; padding: 6px 10px; border-radius: 6px; font-size: 12px; color: var(--gray-400); }
+        .status-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--green-500); box-shadow: 0 0 5px rgba(16,185,129,0.4); animation: pulse 2.5s ease-in-out infinite; }
+        @keyframes pulse { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: 0.5; transform: scale(1.3); } }
+        .main-content { flex: 1; display: flex; flex-direction: column; overflow: hidden; }
+        .header { display: flex; align-items: center; justify-content: space-between; padding: 12px 24px; background: var(--white); border-bottom: 1px solid var(--gray-200); box-shadow: var(--shadow-sm); z-index: 20; gap: 20px; }
+        .header-left h1 { font-size: 18px; font-weight: 700; color: var(--gray-800); }
+        .header-left span { font-size: 12px; color: var(--gray-500); }
+        .header-center { display: flex; align-items: center; gap: 6px; background: var(--gray-100); border: 1px solid var(--gray-200); border-radius: 8px; padding: 6px 12px; width: 300px; }
+        .header-center input { border: none; background: transparent; outline: none; font-size: 13px; color: var(--gray-700); flex: 1; }
+        .header-actions { display: flex; align-items: center; gap: 12px; }
+        .icon-btn { width: 34px; height: 34px; border-radius: 8px; border: 1px solid var(--gray-200); background: var(--white); display: flex; align-items: center; justify-content: center; cursor: pointer; color: var(--gray-500); transition: var(--transition); position: relative; }
+        .icon-btn:hover { background: var(--gray-100); }
+        .badge-dot { position: absolute; top: 6px; right: 6px; width: 7px; height: 7px; background: var(--red-500); border-radius: 50%; border: 1.5px solid #fff; }
+        .user-avatar { width: 34px; height: 34px; border-radius: 8px; background: var(--navy-800); color: #fff; display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 600; cursor: pointer; position: relative; }
+        .user-dropdown { position: absolute; top: 42px; right: 0; background: var(--white); border: 1px solid var(--gray-200); border-radius: var(--radius-sm); box-shadow: var(--shadow); min-width: 160px; display: none; z-index: 50; }
+        .user-dropdown.show { display: block; }
+        .user-dropdown a { display: block; padding: 10px 14px; font-size: 13px; color: var(--gray-700); text-decoration: none; border-bottom: 1px solid var(--gray-100); }
+        .user-dropdown a:hover { background: var(--gray-50); }
+        .stats-row { display: flex; gap: 12px; padding: 0 24px; margin-top: -8px; position: relative; z-index: 10; }
+        .stat-card { margin-top: 23px; background: var(--white); border: 1px solid var(--gray-200); border-radius: var(--radius); padding: 14px 18px; box-shadow: var(--shadow-sm); display: flex; align-items: center; gap: 12px; flex: 1 1 0; min-width: 0; cursor: pointer; transition: var(--transition); }
+        .stat-card:hover { box-shadow: var(--shadow); }
+        .stat-icon { width: 38px; height: 38px; border-radius: 8px; display: flex; align-items: center; justify-content: center; font-size: 16px; }
+        .stat-icon.blue { background: var(--blue-100); color: var(--blue-500); }
+        .stat-icon.green { background: var(--green-100); color: var(--green-500); }
+        .stat-icon.amber { background: var(--amber-100); color: var(--amber-500); }
+        .stat-value { font-size: 22px; font-weight: 700; color: var(--gray-800); }
+        .stat-label { font-size: 11px; color: var(--gray-500); font-weight: 500; }
+        .content-area { flex: 1; display: flex; overflow: hidden; padding: 20px 24px 16px; gap: 16px; }
+        .panel-content { display: none; width: 100%; height: 100%; }
+        .panel-content.active { display: flex; gap: 16px; }
+        #panel-dashboard { flex-direction: row; }
+        #panel-dashboard .panel-left { width: 32%; min-width: 360px; display: flex; flex-direction: column; gap: 12px; }
+        #panel-dashboard .panel-right { flex: 1; display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+        .panel-full { flex-direction: column; align-items: center; justify-content: center; text-align: center; color: var(--gray-400); }
+        .card { background: var(--white); border: 1px solid var(--gray-200); border-radius: var(--radius); box-shadow: var(--shadow-sm); display: flex; flex-direction: column; overflow: hidden; }
+        .card-header { padding: 12px 16px; border-bottom: 1px solid var(--gray-100); font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.4px; color: var(--gray-500); display: flex; justify-content: space-between; align-items: center; }
+        .card-body { overflow-y: auto; flex: 1; }
+        .card-body.padded { padding: 8px; }
+        .target-list { display: flex; flex-direction: column; gap: 2px; }
+        .target-item { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 6px; cursor: pointer; transition: var(--transition); border: 1px solid transparent; }
+        .target-item:hover { background: var(--gray-50); }
+        .target-item.selected { background: var(--blue-50); border-color: var(--blue-500); }
+        .device-icon { width: 34px; height: 34px; border-radius: 7px; display: flex; align-items: center; justify-content: center; font-size: 14px; }
+        .device-icon.online { background: var(--green-100); color: var(--green-500); }
+        .target-info { flex: 1; min-width: 0; }
+        .target-name { font-size: 13px; font-weight: 600; }
+        .target-meta { font-size: 11px; color: var(--gray-500); margin-top: 1px; }
+        .status-dot-sm { width: 6px; height: 6px; border-radius: 50%; }
+        .status-dot-sm.online { background: var(--green-500); }
+        .detail-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 12px; }
+        .detail-item { padding: 10px 12px; background: var(--gray-50); border-radius: var(--radius-sm); border: 1px solid var(--gray-100); }
+        .detail-item.full { grid-column: 1 / -1; }
+        .d-label { font-size: 10px; color: var(--gray-500); text-transform: uppercase; letter-spacing: 0.4px; font-weight: 600; margin-bottom: 3px; }
+        .d-value { font-size: 13px; font-weight: 600; color: var(--gray-800); }
+        .d-value.mono { font-family: 'SF Mono', 'Fira Code', monospace; font-size: 12px; }
+        .detail-actions { display: flex; gap: 8px; padding: 0 12px 12px; }
+        .btn { padding: 7px 14px; border-radius: 6px; border: 1px solid var(--gray-300); background: var(--white); font-size: 12px; font-weight: 600; cursor: pointer; color: var(--gray-700); transition: var(--transition); display: flex; align-items: center; gap: 5px; }
+        .btn:hover { background: var(--gray-50); border-color: var(--gray-400); }
+        .btn.primary { background: var(--blue-500); color: #fff; border-color: var(--blue-500); }
+        .btn.primary:hover { background: var(--blue-600); }
+        .map-card { flex: 1; min-height: 350px; }
+        #map { width: 100%; height: 100%; border-radius: var(--radius); }
+        .log-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+        .log-table th { text-align: left; padding: 8px 12px; background: var(--gray-50); color: var(--gray-500); font-weight: 600; font-size: 10px; text-transform: uppercase; letter-spacing: 0.3px; border-bottom: 1px solid var(--gray-200); }
+        .log-table td { padding: 7px 12px; border-bottom: 1px solid var(--gray-100); color: var(--gray-700); }
+        .log-table tr:hover td { background: var(--gray-50); }
+        .event-tag { font-size: 10px; padding: 2px 7px; border-radius: 4px; font-weight: 600; }
+        .event-tag.gps { background: var(--green-100); color: #065f46; }
+        .event-tag.ip { background: var(--amber-100); color: #92400e; }
+        .event-tag.connect { background: var(--blue-100); color: #1e40af; }
+        .toast { position: fixed; bottom: 20px; right: 20px; background: var(--gray-800); color: #fff; padding: 10px 18px; border-radius: 8px; font-size: 13px; z-index: 200; opacity: 0; transform: translateY(10px); transition: all 0.3s; }
+        .toast.show { opacity: 1; transform: translateY(0); }
+        ::-webkit-scrollbar { width: 4px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: var(--gray-200); border-radius: 10px; }
+    </style>
+</head>
+<body>
+    <aside class="sidebar">
+        <div class="sidebar-logo"><div class="logo-mark">📍</div><div class="logo-text">GeoLoc</div></div>
+        <nav class="sidebar-nav" id="sidebarNav">
+            <a data-panel="dashboard" class="active">📊 Dashboard</a>
+            <a data-panel="targets">🎯 Targets</a>
+            <a data-panel="logs">📜 Activity Log</a>
+            <a data-panel="analytics">📈 Analytics</a>
+            <a data-panel="settings">⚙️ Settings</a>
+        </nav>
+        <div class="sidebar-footer"><div class="sidebar-status"><span class="status-dot" id="sidebarStatusDot"></span><span id="sidebarStatusText">Connecting...</span></div></div>
+    </aside>
+    <div class="main-content">
+        <header class="header">
+            <div class="header-left"><h1 id="pageTitle">Operations Dashboard</h1><span id="pageSubtitle">Real-time geolocation monitoring</span></div>
+            <div class="header-center">🔍 <input type="text" id="searchInput" placeholder="Search targets, events, IP addresses..."></div>
+            <div class="header-actions">
+                <div class="icon-btn" id="notifBtn" onclick="toggleNotifications()">🔔<span class="badge-dot" id="notifBadge" style="display:none;"></span></div>
+                <div class="user-avatar" id="userAvatar" onclick="toggleUserMenu()">AO<div class="user-dropdown" id="userDropdown"><a href="#">👤 Profile</a><a href="#">⚙️ Settings</a><a href="#">🚪 Logout</a></div></div>
+            </div>
+        </header>
+        <div class="stats-row">
+            <div class="stat-card" onclick="switchPanel('targets')"><div class="stat-icon blue">📡</div><div><div class="stat-value" id="statActive">0</div><div class="stat-label">Active Devices</div></div></div>
+            <div class="stat-card" onclick="switchPanel('targets')"><div class="stat-icon green">📍</div><div><div class="stat-value" id="statGPS">0</div><div class="stat-label">GPS Lock</div></div></div>
+            <div class="stat-card" onclick="switchPanel('targets')"><div class="stat-icon amber">🎯</div><div><div class="stat-value" id="statTotal">0</div><div class="stat-label">Total Targets</div></div></div>
+        </div>
+        <div class="content-area">
+            <div class="panel-content active" id="panel-dashboard">
+                <div class="panel-left">
+                    <div class="card" style="max-height:300px;">
+                        <div class="card-header">Connected Targets <span id="targetCount">0</span></div>
+                        <div class="card-body padded"><div class="target-list" id="targetList"><div style="text-align:center;padding:32px;color:var(--gray-400);">📡 Waiting for targets...</div></div></div>
+                    </div>
+                    <div class="card" style="flex:1;">
+                        <div class="card-header">Target Details</div>
+                        <div id="detailPanel"><div style="text-align:center;padding:32px;color:var(--gray-400);">👆 Select a target</div></div>
+                    </div>
+                </div>
+                <div class="panel-right">
+                    <div class="card map-card"><div id="map"></div></div>
+                    <div class="card" style="max-height:180px;">
+                        <div class="card-header">Recent Activity</div>
+                        <div class="card-body" style="padding:0;max-height:135px;overflow-y:auto;">
+                            <table class="log-table"><thead><tr><th>Time</th><th>Target</th><th>Event</th><th>Description</th></tr></thead><tbody id="logBody"><tr><td colspan="4" style="text-align:center;padding:20px;">No activity recorded</td></tr></tbody></table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="panel-content panel-full" id="panel-targets"><div style="padding:60px;flex:1;"><div style="font-size:48px;margin-bottom:12px;">🎯</div><h3>Targets Management</h3><p style="margin-top:8px;">View and manage all connected targets.</p><div id="targetsFullList" style="max-width:600px;margin:20px auto;text-align:left;"></div></div></div>
+            <div class="panel-content panel-full" id="panel-logs"><div class="card" style="flex:1;width:100%;"><div class="card-header">Full Activity Log</div><div class="card-body" style="padding:0;overflow-y:auto;"><table class="log-table"><thead><tr><th>Time</th><th>Target</th><th>Event</th><th>Description</th></tr></thead><tbody id="logBodyFull"><tr><td colspan="4" style="text-align:center;padding:20px;">No activity recorded</td></tr></tbody></table></div></div></div>
+            <div class="panel-content panel-full" id="panel-analytics"><div style="padding:60px;"><div style="font-size:48px;">📈</div><h3>Analytics</h3><p>Coming soon.</p></div></div>
+            <div class="panel-content panel-full" id="panel-settings"><div style="padding:60px;"><div style="font-size:48px;">⚙️</div><h3>Settings</h3><div style="margin-top:20px;display:flex;flex-direction:column;gap:10px;text-align:left;"><label style="display:flex;align-items:center;gap:8px;"><input type="checkbox" checked> Enable GPS tracking</label><label style="display:flex;align-items:center;gap:8px;"><input type="checkbox" checked> Enable IP fallback</label><label style="display:flex;align-items:center;gap:8px;"><input type="checkbox"> Email notifications</label></div></div></div>
+        </div>
+    </div>
+    <div class="toast" id="toast"></div>
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script>
+        (async function() {
+            try { const res = await fetch('/api/check-auth'); if (!res.ok) window.location.href = '/login.html'; } catch(e) { window.location.href = '/login.html'; }
+        })();
+
+        const socket = new WebSocket(`ws://${window.location.host}`);
+        let clientsData = new Map(), selectedClientId = null, mapMarkers = new Map(), totalConnections = 0, activePanel = 'dashboard', notifications = [];
+
+        const map = L.map('map', { center: [-2.5, 118], zoom: 5, zoomControl: false, attributionControl: false });
+        L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png', { attribution: '&copy; OSM &copy; CARTO', subdomains: 'abcd', maxZoom: 20 }).addTo(map);
+        L.control.zoom({ position: 'bottomright' }).addTo(map);
+        L.control.scale({ position: 'bottomleft', imperial: false }).addTo(map);
+
+        const targetList = document.getElementById('targetList'), detailPanel = document.getElementById('detailPanel'), logBody = document.getElementById('logBody'), logBodyFull = document.getElementById('logBodyFull');
+        const statActive = document.getElementById('statActive'), statGPS = document.getElementById('statGPS'), statTotal = document.getElementById('statTotal'), targetCount = document.getElementById('targetCount');
+        const searchInput = document.getElementById('searchInput'), notifBadge = document.getElementById('notifBadge'), toast = document.getElementById('toast'), userDropdown = document.getElementById('userDropdown');
+
+        function switchPanel(panelName) {
+            activePanel = panelName;
+            document.querySelectorAll('.panel-content').forEach(p => p.classList.remove('active'));
+            document.querySelectorAll('.sidebar-nav a').forEach(a => a.classList.remove('active'));
+            const panel = document.getElementById(`panel-${panelName}`); if (panel) panel.classList.add('active');
+            const navLink = document.querySelector(`.sidebar-nav a[data-panel="${panelName}"]`); if (navLink) navLink.classList.add('active');
+            if (panelName === 'targets') refreshTargetsFullList();
+            if (panelName === 'dashboard') setTimeout(() => map.invalidateSize(), 100);
+            document.getElementById('pageTitle').textContent = { dashboard: 'Operations Dashboard', targets: 'Targets Management', logs: 'Activity Log', analytics: 'Analytics', settings: 'Settings' }[panelName] || 'Dashboard';
+        }
+        document.getElementById('sidebarNav').addEventListener('click', e => { const a = e.target.closest('a'); if (a?.dataset.panel) { e.preventDefault(); switchPanel(a.dataset.panel); } });
+        window.switchPanel = switchPanel;
+        window.toggleUserMenu = () => userDropdown.classList.toggle('show');
+        document.addEventListener('click', e => { if (!e.target.closest('.user-avatar')) userDropdown.classList.remove('show'); });
+        window.toggleNotifications = () => { if (notifications.length === 0) { showToast('No new notifications'); return; } showToast(`🔔 ${notifications.pop()}`); if (notifications.length === 0) notifBadge.style.display = 'none'; };
+        function addNotification(msg) { notifications.push(msg); notifBadge.style.display = 'block'; }
+        function showToast(msg) { toast.textContent = msg; toast.classList.add('show'); setTimeout(() => toast.classList.remove('show'), 2500); }
+        searchInput.addEventListener('input', () => {
+            const q = searchInput.value.toLowerCase();
+            document.querySelectorAll('.target-item').forEach(i => i.style.display = i.textContent.toLowerCase().includes(q) ? 'flex' : 'none');
+            document.querySelectorAll('.log-table tbody tr').forEach(r => r.style.display = r.textContent.toLowerCase().includes(q) ? '' : 'none');
+        });
+
+        socket.onopen = () => {
+            document.getElementById('sidebarStatusDot').style.background = 'var(--green-500)';
+            document.getElementById('sidebarStatusText').textContent = 'Connected';
+            fetch('/api/state').then(r => r.json()).then(s => {
+                s.clients.forEach(c => { clientsData.set(c.id, c); addTargetItem(c); if (c.geolocation) updateMapMarker(c); });
+                s.eventLog.forEach(l => { addLogEntry(l); addLogEntryFull(l); });
+                updateStats();
+            });
+        };
+        socket.onmessage = e => {
+            const d = JSON.parse(e.data);
+            switch (d.type) {
+                case 'client_connected': clientsData.set(d.client.id, d.client); addTargetItem(d.client); totalConnections++; updateStats(); addNotification(`Target #${d.client.id} connected`); break;
+                case 'geolocation_received': if (clientsData.has(d.clientId)) { const c = clientsData.get(d.clientId); c.geolocation = d.data; updateTargetItem(c); updateMapMarker(c); if (selectedClientId === d.clientId) { showDetail(c); flyToTarget(c); } updateStats(); } break;
+                // ✅ PERBAIKAN: IP fallback hanya update marker jika GPS belum ada
+                case 'ip_fallback_received': if (clientsData.has(d.clientId)) { const c = clientsData.get(d.clientId); c.ipFallback = d.data; updateTargetItem(c); if (!c.geolocation) updateMapMarker(c); if (selectedClientId === d.clientId) showDetail(c); } break;
+                case 'client_disconnected': clientsData.delete(d.clientId); removeTargetItem(d.clientId); removeMapMarker(d.clientId); if (selectedClientId === d.clientId) { selectedClientId = null; detailPanel.innerHTML = '<div style="text-align:center;padding:32px;color:var(--gray-400);">👆 Select a target</div>'; } updateStats(); break;
+                case 'new_log': addLogEntry(d.log); addLogEntryFull(d.log); break;
+            }
+        };
+
+        function flyToTarget(c) {
+            const lat = c.geolocation?.latitude || c.ipFallback?.latitude;
+            const lng = c.geolocation?.longitude || c.ipFallback?.longitude;
+            if (lat != null && lng != null) map.setView([lat, lng], 14, { animate: true, pan: { duration: 1 } });
+        }
+
+        function addTargetItem(c) {
+            removeTargetItem(c.id);
+            const div = document.createElement('div'); div.className = 'target-item'; div.id = `t-${c.id}`;
+            if (c.id === selectedClientId) div.classList.add('selected');
+            div.onclick = () => { selectedClientId = c.id; document.querySelectorAll('.target-item').forEach(el => el.classList.remove('selected')); div.classList.add('selected'); showDetail(c); flyToTarget(c); };
+            div.innerHTML = `<div class="device-icon online">📱</div><div class="target-info"><div class="target-name">Target #${c.id}</div><div class="target-meta">${c.ip} · ${c.geolocation ? 'GPS Lock' : c.ipFallback ? 'IP Estimated' : 'Connecting...'}</div></div><span class="status-dot-sm online"></span>`;
+            targetList.appendChild(div);
+            const empty = targetList.querySelector('div[style]'); if (empty) empty.remove();
+            refreshTargetsFullList();
+        }
+        function updateTargetItem(c) {
+            const d = document.getElementById(`t-${c.id}`);
+            if (d) { d.innerHTML = `<div class="device-icon online">📱</div><div class="target-info"><div class="target-name">Target #${c.id}</div><div class="target-meta">${c.ip} · ${c.geolocation ? 'GPS Lock' : c.ipFallback ? 'IP Estimated' : 'Connecting...'}</div></div><span class="status-dot-sm online"></span>`; if (c.id === selectedClientId) d.classList.add('selected'); }
+            else addTargetItem(c);
+            refreshTargetsFullList();
+        }
+        function removeTargetItem(id) { const d = document.getElementById(`t-${id}`); if (d) d.remove(); if (clientsData.size === 0) targetList.innerHTML = '<div style="text-align:center;padding:32px;color:var(--gray-400);">📡 Waiting for targets...</div>'; refreshTargetsFullList(); }
+        function refreshTargetsFullList() { const ct = document.getElementById('targetsFullList'); if (!ct) return; if (clientsData.size === 0) { ct.innerHTML = '<div style="text-align:center;padding:20px;color:var(--gray-400);">No targets.</div>'; return; } ct.innerHTML = Array.from(clientsData.values()).map(c => `<div style="padding:10px;background:var(--white);border:1px solid var(--gray-200);border-radius:8px;margin-bottom:6px;display:flex;align-items:center;gap:10px;"><div class="device-icon online">📱</div><div style="flex:1;"><b>Target #${c.id}</b><br><span style="font-size:11px;color:var(--gray-500);">${c.ip}</span></div><span style="font-size:11px;color:var(--gray-500);">${c.geolocation ? '📍 GPS' : c.ipFallback ? '🌐 IP' : '⏳'}</span></div>`).join(''); }
+
+        function showDetail(c) {
+            const g = c.geolocation, ipf = c.ipFallback;
+            let h = '<div class="detail-grid">';
+            h += `<div class="detail-item"><div class="d-label">Target ID</div><div class="d-value">#${c.id}</div></div>`;
+            h += `<div class="detail-item"><div class="d-label">IP Address</div><div class="d-value mono">${c.ip}</div></div>`;
+            h += `<div class="detail-item full"><div class="d-label">User Agent</div><div class="d-value" style="font-size:11px;">${(c.userAgent||'N/A').substring(0,70)}...</div></div>`;
+            h += `<div class="detail-item"><div class="d-label">Connected</div><div class="d-value">${new Date(c.connectedAt).toLocaleTimeString('id-ID')}</div></div>`;
+            if (g) {
+                h += `<div class="detail-item"><div class="d-label">Latitude</div><div class="d-value mono">${g.latitude}</div></div>`;
+                h += `<div class="detail-item"><div class="d-label">Longitude</div><div class="d-value mono">${g.longitude}</div></div>`;
+                h += `<div class="detail-item"><div class="d-label">Accuracy</div><div class="d-value">${g.accuracy} m</div></div>`;
+                h += `<div class="detail-item"><div class="d-label">Source</div><div class="d-value">${g.source}</div></div>`;
+            } else if (ipf) {
+                h += `<div class="detail-item full"><div class="d-label">Estimated Location</div><div class="d-value">${ipf.location}</div></div>`;
+                if (ipf.latitude && ipf.longitude) {
+                    h += `<div class="detail-item"><div class="d-label">Latitude (IP)</div><div class="d-value mono">${ipf.latitude}</div></div>`;
+                    h += `<div class="detail-item"><div class="d-label">Longitude (IP)</div><div class="d-value mono">${ipf.longitude}</div></div>`;
+                }
+            } else {
+                h += `<div class="detail-item full"><div class="d-label">Status</div><div class="d-value" style="color:var(--amber-500);">⏳ Awaiting location data</div></div>`;
+            }
+            h += '</div><div class="detail-actions">';
+            const lat = g?.latitude || ipf?.latitude, lng = g?.longitude || ipf?.longitude;
+            if (lat && lng) {
+                h += `<button class="btn primary" onclick="window.open('https://www.google.com/maps?q=${lat},${lng}','_blank')">🗺️ Open in Maps</button>`;
+                h += `<button class="btn" onclick="navigator.clipboard.writeText('${lat}, ${lng}');showToast('📋 Copied!')">📋 Copy Coordinates</button>`;
+            }
+            h += '</div>';
+            detailPanel.innerHTML = h;
+            flyToTarget(c);
+        }
+
+        // ✅ PERBAIKAN UTAMA: Prioritaskan GPS, IP hanya fallback
+        function updateMapMarker(c) {
+            removeMapMarker(c.id);
+            const hasGPS = !!c.geolocation;
+            const lat = hasGPS ? c.geolocation.latitude : (c.ipFallback?.latitude || null);
+            const lng = hasGPS ? c.geolocation.longitude : (c.ipFallback?.longitude || null);
+            if (lat == null || lng == null) return;
+
+            const color = hasGPS ? '#3b82f6' : '#f59e0b';
+            const label = hasGPS ? 'GPS' : 'IP';
+
+            const m = L.marker([lat, lng], {
+                icon: L.divIcon({
+                    html: `<div style="background:${color};width:12px;height:12px;border-radius:50%;border:2px solid #fff;box-shadow:0 0 8px ${color};"></div>`,
+                    iconSize: [12, 12], iconAnchor: [6, 6]
+                })
+            }).addTo(map);
+
+            if (hasGPS && c.geolocation.accuracy) {
+                L.circle([lat, lng], { radius: c.geolocation.accuracy, color: color, fillColor: color, fillOpacity: 0.08, weight: 1 }).addTo(map);
+            }
+
+            m.bindPopup(`<b>#${c.id}</b><br>📍 ${lat}, ${lng}<br>🔹 ${label}`);
+            mapMarkers.set(c.id, m);
+
+            if (c.id === selectedClientId) map.setView([lat, lng], 14);
+        }
+
+        function removeMapMarker(id) { if (mapMarkers.has(id)) { map.removeLayer(mapMarkers.get(id)); mapMarkers.delete(id); } }
+        function addLogEntry(l) { const ev = l.event === 'geolocation' ? 'gps' : l.event === 'ip_fallback' ? 'ip' : 'connect'; const tr = document.createElement('tr'); tr.innerHTML = `<td>${new Date(l.timestamp).toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit',second:'2-digit'})}</td><td>#${l.clientId}</td><td><span class="event-tag ${ev}">${l.event}</span></td><td>${l.detail}</td>`; logBody.appendChild(tr); if (logBody.querySelector('td[colspan]')) logBody.querySelector('td[colspan]').parentElement.remove(); if (logBody.children.length > 30) logBody.firstChild.remove(); }
+        function addLogEntryFull(l) { const ev = l.event === 'geolocation' ? 'gps' : l.event === 'ip_fallback' ? 'ip' : 'connect'; const tr = document.createElement('tr'); tr.innerHTML = `<td>${new Date(l.timestamp).toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit',second:'2-digit'})}</td><td>#${l.clientId}</td><td><span class="event-tag ${ev}">${l.event}</span></td><td>${l.detail}</td>`; logBodyFull.appendChild(tr); if (logBodyFull.querySelector('td[colspan]')) logBodyFull.querySelector('td[colspan]').parentElement.remove(); if (logBodyFull.children.length > 100) logBodyFull.firstChild.remove(); }
+        function updateStats() { statActive.textContent = clientsData.size; let g = 0; clientsData.forEach(c => { if (c.geolocation) g++; }); statGPS.textContent = g; statTotal.textContent = totalConnections; targetCount.textContent = clientsData.size; }
+    </script>
+</body>
+</html>
